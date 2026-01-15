@@ -1,0 +1,39 @@
+{
+  "name": "lottery-console",
+  "version": "1.0.0",
+  "description": "企业抽奖系统后台管理",
+  "private": true,
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.15.0",
+    "antd": "^5.9.0",
+    "axios": "^1.5.0",
+    "dayjs": "^1.11.9",
+    "qrcode": "^1.5.3",
+    "react-scripts": "5.0.1"
+  },
+  "scripts": {
+    "start": "PORT=3001 react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}
