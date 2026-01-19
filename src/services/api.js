@@ -64,6 +64,7 @@ export const getParticipants = (activityId, params) => api.get(`/participants/${
 export const importParticipants = (activityId, data) => api.post(`/participants/${activityId}/import`, data);
 export const addParticipant = (activityId, data) => api.post(`/participants/${activityId}`, data);
 export const deleteParticipant = (id) => api.delete(`/participants/${id}`);
+export const getParticipantWinning = (activityId, participantId) => api.get(`/participants/${activityId}/${participantId}/winning`);
 
 // 用户
 export const getUsers = (params) => api.get('/users', { params });
@@ -80,6 +81,16 @@ export const uploadPrizeImage = (file) => {
   const formData = new FormData();
   formData.append('file', file);
   return api.post('/upload/prize', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  });
+};
+
+export const uploadBackgroundImage = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return api.post('/upload/background', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }

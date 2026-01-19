@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Tabs, Button, Space, Card, Statistic, Row, Col, message, Modal, Image, Form, Input, Select, DatePicker } from 'antd';
-import { ArrowLeftOutlined, QrcodeOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
-import { getActivity, updateActivity, createActivity, createPrize } from '../services/api';
+import { Tabs, Button, Space, Card, Statistic, Row, Col, message, Modal, Image, Form, Input, Select, DatePicker, Upload } from 'antd';
+import { ArrowLeftOutlined, QrcodeOutlined, EditOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
+import { getActivity, updateActivity, createActivity, createPrize, uploadBackgroundImage } from '../services/api';
 import PrizeManagement from '../components/PrizeManagement';
 import ParticipantManagement from '../components/ParticipantManagement';
 import QRCode from 'qrcode';
 import dayjs from 'dayjs';
+import 'dayjs/locale/zh-cn';
+import locale from 'antd/es/date-picker/locale/zh_CN';
+
+dayjs.locale('zh-cn');
 
 const { RangePicker } = DatePicker;
 
@@ -19,6 +23,9 @@ function ActivityDetail() {
   const [qrCodes, setQrCodes] = useState({ draw: '', scan: '', elink: '' });
   const [editMode, setEditMode] = useState(false);
   const [isNew, setIsNew] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [backgroundImage, setBackgroundImage] = useState('');
+  const [scanBackgroundImage, setScanBackgroundImage] = useState('');
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -27,6 +34,8 @@ function ActivityDetail() {
       setIsNew(true);
       setEditMode(true);
       setLoading(false);
+      setBackgroundImage(''); // 初始化背景图状态
+      setScanBackgroundImage(''); // 初始化签到背景图状态
       // 设置默认值
       form.setFieldsValue({
         draw_count: 1,
@@ -39,7 +48,9 @@ function ActivityDetail() {
         mode: 'online',
         draw_count: 1,
         prizes: [],
-        participants: []
+        participants: [],
+        background_image: '',
+        scan_background_image: ''
       });
     } else {
       // 编辑模式
@@ -63,6 +74,8 @@ function ActivityDetail() {
           dayjs(res.data.data.end_time)
         ] : null
       });
+      setBackgroundImage(res.data.data.background_image || '');
+      setScanBackgroundImage(res.data.data.scan_background_image || '');
     } catch (error) {
       console.error('加载失败:', error);
       message.error('加载活动失败');
@@ -122,9 +135,13 @@ function ActivityDetail() {
         name: values.name,
         mode: values.mode,
         draw_count: values.draw_count,
-        start_time: values.time?.[0]?.toISOString(),
-        end_time: values.time?.[1]?.toISOString()
+        start_time: values.time?.[0]?.startOf('day').toISOString(),
+        end_time: values.time?.[1]?.endOf('day').toISOString(),
+        background_image: backgroundImage,
+        scan_background_image: scanBackgroundImage
       };
+
+      console.log('保存数据:', data); // 调试日志
 
       if (isNew) {
         // 新建活动时，需要同时保存奖品信息
@@ -148,8 +165,8 @@ function ActivityDetail() {
         }
 
         message.success('创建成功');
-        // 跳转到新创建的活动详情页
-        navigate(`/activities/${newActivityId}`, { replace: true });
+        // 跳转到活动列表页
+        navigate('/activities', { replace: true });
       } else {
         // 更新活动
         await updateActivity(id, data);
@@ -179,6 +196,8 @@ function ActivityDetail() {
           dayjs(activity.end_time)
         ] : null
       });
+      setBackgroundImage(activity.background_image || '');
+      setScanBackgroundImage(activity.scan_background_image || '');
     }
   };
 
@@ -194,6 +213,60 @@ function ActivityDetail() {
   const remainingPrizes = activity?.prizes?.reduce((sum, p) => sum + p.remaining_count, 0) || 0;
   const participantCount = activity?.participants?.length || 0;
   const drawnCount = activity?.participants?.filter(p => p.is_drawn).length || 0;
+
+  const handleBackgroundUpload = async (options) => {
+    const { file, onSuccess, onError } = options;
+    
+    setUploading(true);
+    
+    try {
+      const res = await uploadBackgroundImage(file);
+      
+      if (res.data.success) {
+        const imageUrl = res.data.data.url;
+        console.log('上传成功，图片URL:', imageUrl); // 调试日志
+        setBackgroundImage(imageUrl);
+        message.success('上传成功');
+        onSuccess(res.data.data);
+      } else {
+        message.error(res.data.message || '上传失败');
+        onError(new Error(res.data.message));
+      }
+    } catch (error) {
+      console.error('上传失败:', error);
+      message.error(error.response?.data?.message || '上传失败');
+      onError(error);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleScanBackgroundUpload = async (options) => {
+    const { file, onSuccess, onError } = options;
+    
+    setUploading(true);
+    
+    try {
+      const res = await uploadBackgroundImage(file);
+      
+      if (res.data.success) {
+        const imageUrl = res.data.data.url;
+        console.log('上传签到背景图成功，图片URL:', imageUrl);
+        setScanBackgroundImage(imageUrl);
+        message.success('上传成功');
+        onSuccess(res.data.data);
+      } else {
+        message.error(res.data.message || '上传失败');
+        onError(new Error(res.data.message));
+      }
+    } catch (error) {
+      console.error('上传失败:', error);
+      message.error(error.response?.data?.message || '上传失败');
+      onError(error);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handlePrizeUpdate = (updates) => {
     if (isNew && updates.prizes) {
@@ -230,16 +303,6 @@ function ActivityDetail() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/activities')}>
           返回
         </Button>
-        {!isNew && (
-          <>
-            <Button type="primary" onClick={openDrawScreen}>
-              打开抽奖大屏
-            </Button>
-            <Button icon={<QrcodeOutlined />} onClick={showQRCode}>
-              查看二维码
-            </Button>
-          </>
-        )}
       </Space>
 
       <Card 
@@ -313,7 +376,63 @@ function ActivityDetail() {
               label="活动时间"
               rules={[{ required: true, message: '请选择活动时间' }]}
             >
-              <RangePicker showTime style={{ width: '100%' }} />
+              <RangePicker 
+                locale={locale}
+                format="YYYY-MM-DD"
+                style={{ width: '100%' }} 
+              />
+            </Form.Item>
+            <Form.Item 
+              label="大屏背景图"
+              tooltip="建议尺寸：1920x1080，支持 jpg、png、gif 格式"
+            >
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Upload
+                  customRequest={handleBackgroundUpload}
+                  showUploadList={false}
+                  accept="image/*"
+                  disabled={uploading}
+                >
+                  <Button icon={<UploadOutlined />} loading={uploading}>
+                    {uploading ? '上传中...' : '上传背景图'}
+                  </Button>
+                </Upload>
+                {backgroundImage && (
+                  <div style={{ marginTop: 8 }}>
+                    <Image
+                      src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${backgroundImage}`}
+                      alt="背景图预览"
+                      width={300}
+                    />
+                  </div>
+                )}
+              </Space>
+            </Form.Item>
+            <Form.Item 
+              label="签到背景图"
+              tooltip="建议尺寸：750x1334（手机竖屏），支持 jpg、png、gif 格式"
+            >
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Upload
+                  customRequest={handleScanBackgroundUpload}
+                  showUploadList={false}
+                  accept="image/*"
+                  disabled={uploading}
+                >
+                  <Button icon={<UploadOutlined />} loading={uploading}>
+                    {uploading ? '上传中...' : '上传签到背景图'}
+                  </Button>
+                </Upload>
+                {scanBackgroundImage && (
+                  <div style={{ marginTop: 8 }}>
+                    <Image
+                      src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${scanBackgroundImage}`}
+                      alt="签到背景图预览"
+                      width={200}
+                    />
+                  </div>
+                )}
+              </Space>
             </Form.Item>
           </Form>
         ) : (
@@ -341,8 +460,32 @@ function ActivityDetail() {
                 <Col span={24}>
                   <div style={{ marginBottom: 8, color: '#666' }}>活动时间</div>
                   <div style={{ fontSize: 16, fontWeight: 500 }}>
-                    {dayjs(activity.start_time).format('YYYY-MM-DD HH:mm')} ~ {dayjs(activity.end_time).format('YYYY-MM-DD HH:mm')}
+                    {dayjs(activity.start_time).format('YYYY年MM月DD日')} ~ {dayjs(activity.end_time).format('YYYY年MM月DD日')}
                   </div>
+                </Col>
+              </Row>
+            )}
+            {(activity?.background_image || backgroundImage) && (
+              <Row gutter={16} style={{ marginBottom: 24 }}>
+                <Col span={24}>
+                  <div style={{ marginBottom: 8, color: '#666' }}>大屏背景图</div>
+                  <Image
+                    src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${activity?.background_image || backgroundImage}`}
+                    alt="背景图"
+                    width={300}
+                  />
+                </Col>
+              </Row>
+            )}
+            {(activity?.scan_background_image || scanBackgroundImage) && (
+              <Row gutter={16} style={{ marginBottom: 24 }}>
+                <Col span={24}>
+                  <div style={{ marginBottom: 8, color: '#666' }}>签到背景图</div>
+                  <Image
+                    src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${activity?.scan_background_image || scanBackgroundImage}`}
+                    alt="签到背景图"
+                    width={200}
+                  />
                 </Col>
               </Row>
             )}

@@ -130,17 +130,14 @@ function Activities() {
       width: 100
     },
     {
-      title: '状态',
-      dataIndex: 'status',
-      width: 100,
-      render: (status) => {
-        const statusMap = {
-          pending: { text: '未开始', color: 'default' },
-          active: { text: '进行中', color: 'success' },
-          finished: { text: '已结束', color: 'error' }
-        };
-        const s = statusMap[status];
-        return <Tag color={s.color}>{s.text}</Tag>;
+      title: '活动时间',
+      key: 'time',
+      width: 250,
+      render: (_, record) => {
+        if (record.start_time && record.end_time) {
+          return `${dayjs(record.start_time).format('YYYY-MM-DD')} ~ ${dayjs(record.end_time).format('YYYY-MM-DD')}`;
+        }
+        return '-';
       }
     },
     {
@@ -158,7 +155,7 @@ function Activities() {
     {
       title: '操作',
       key: 'action',
-      width: 250,
+      width: 300,
       fixed: 'right',
       render: (_, record) => (
         <Space>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Space, Modal, Form, Input, message, Upload, Tag, Popconfirm } from 'antd';
-import { PlusOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined } from '@ant-design/icons';
-import { getParticipants, addParticipant, deleteParticipant, importParticipants } from '../services/api';
+import { PlusOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, TrophyOutlined } from '@ant-design/icons';
+import { getParticipants, addParticipant, deleteParticipant, importParticipants, getParticipantWinning } from '../services/api';
 
 function ParticipantManagement({ activityId, onUpdate }) {
   const [loading, setLoading] = useState(false);
@@ -9,6 +9,8 @@ function ParticipantManagement({ activityId, onUpdate }) {
   const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
   const [modalVisible, setModalVisible] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [winningModalVisible, setWinningModalVisible] = useState(false);
+  const [winningInfo, setWinningInfo] = useState(null);
   const [form] = Form.useForm();
   const [importData, setImportData] = useState('');
 
@@ -102,6 +104,17 @@ function ParticipantManagement({ activityId, onUpdate }) {
     link.click();
   };
 
+  const handleViewWinning = async (record) => {
+    try {
+      const res = await getParticipantWinning(activityId, record.id);
+      setWinningInfo(res.data.data);
+      setWinningModalVisible(true);
+    } catch (error) {
+      console.error('查询中奖信息失败:', error);
+      message.error('查询失败');
+    }
+  };
+
   const columns = [
     {
       title: '姓名',
@@ -142,18 +155,29 @@ function ParticipantManagement({ activityId, onUpdate }) {
     {
       title: '操作',
       key: 'action',
-      width: 100,
+      width: 150,
       render: (_, record) => (
-        !record.is_drawn && (
-          <Popconfirm
-            title="确定删除？"
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button type="link" danger icon={<DeleteOutlined />}>
-              删除
+        <Space>
+          {record.is_drawn && (
+            <Button 
+              type="link" 
+              icon={<TrophyOutlined />}
+              onClick={() => handleViewWinning(record)}
+            >
+              查看中奖
             </Button>
-          </Popconfirm>
-        )
+          )}
+          {!record.is_drawn && (
+            <Popconfirm
+              title="确定删除？"
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Button type="link" danger icon={<DeleteOutlined />}>
+                删除
+              </Button>
+            </Popconfirm>
+          )}
+        </Space>
       )
     }
   ];
@@ -230,6 +254,52 @@ function ParticipantManagement({ activityId, onUpdate }) {
           onChange={(e) => setImportData(e.target.value)}
           placeholder="张三,13800138000,/uploads/avatars/avatar1.png&#10;李四,13800138001,/uploads/avatars/avatar2.png"
         />
+      </Modal>
+
+      <Modal
+        title="中奖信息"
+        open={winningModalVisible}
+        onCancel={() => setWinningModalVisible(false)}
+        footer={[
+          <Button key="close" onClick={() => setWinningModalVisible(false)}>
+            关闭
+          </Button>
+        ]}
+      >
+        {winningInfo && (
+          <div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8 }}>
+                🎉 恭喜中奖！
+              </div>
+              <div style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>
+                参与者：{winningInfo.participant.name}
+              </div>
+              <div style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>
+                手机号：{winningInfo.participant.phone}
+              </div>
+            </div>
+            <div style={{ 
+              padding: 16, 
+              backgroundColor: '#fff7e6', 
+              borderRadius: 8,
+              border: '1px solid #ffd591'
+            }}>
+              <div style={{ fontSize: 18, fontWeight: 'bold', color: '#fa8c16', marginBottom: 8 }}>
+                {winningInfo.prize.name}
+              </div>
+              <div style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>
+                奖品等级：{winningInfo.prize.level} 级
+              </div>
+              <div style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>
+                抽奖轮次：第 {winningInfo.round} 轮
+              </div>
+              <div style={{ fontSize: 14, color: '#666' }}>
+                中奖时间：{new Date(winningInfo.draw_time).toLocaleString()}
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

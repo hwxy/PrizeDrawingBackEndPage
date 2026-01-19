@@ -47,7 +47,12 @@ function PrizeManagement({ activityId, onUpdate, isNew }) {
   const handleEdit = (record) => {
     setEditingId(record.id);
     setImageUrl(record.image || '');
-    form.setFieldsValue(record);
+    form.setFieldsValue({
+      name: record.name,
+      level: record.level,
+      total_count: record.total_count,
+      image: record.image
+    });
     setModalVisible(true);
   };
 
@@ -251,7 +256,10 @@ function PrizeManagement({ activityId, onUpdate, isNew }) {
         title={editingId ? '编辑奖品' : '添加奖品'}
         open={modalVisible}
         onOk={handleSubmit}
-        onCancel={() => setModalVisible(false)}
+        onCancel={() => {
+          setModalVisible(false);
+          setImageUrl('');
+        }}
       >
         <Form form={form} layout="vertical">
           <Form.Item
@@ -295,19 +303,14 @@ function PrizeManagement({ activityId, onUpdate, isNew }) {
                 </Button>
               </Upload>
               {imageUrl && (
-                <Image
-                  src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${imageUrl}`}
-                  alt="奖品预览"
-                  width={200}
-                  style={{ marginTop: 8 }}
-                />
+                <div style={{ marginTop: 8 }}>
+                  <Image
+                    src={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${imageUrl}`}
+                    alt="奖品预览"
+                    width={200}
+                  />
+                </div>
               )}
-              <Input
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="或直接输入图片路径"
-                style={{ marginTop: 8 }}
-              />
             </Space>
           </Form.Item>
         </Form>
